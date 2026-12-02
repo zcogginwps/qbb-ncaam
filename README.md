@@ -47,10 +47,12 @@ drift away from what the code does.
 
 Two other basketball-specific changes:
 
-- **Runs replace down & distance.** ESPN sends no `situation` object for basketball, so the
-  "what's happening right now" line is an unanswered-points run computed from the scores we
-  poll. Because polling is every 15s, a run where both teams scored inside one poll is not
-  counted — it under-reports rather than inventing.
+- **Runs replace down & distance.** The "what's happening right now" line is an
+  unanswered-points run computed from the scores we poll. ESPN does send a `situation` object
+  for basketball, but it holds only `lastPlay`, which is a scoring play roughly one time in
+  five — the rest are fouls, steals and substitutions — so it cannot carry this line. A run
+  where both teams scored inside a single poll is dropped rather than guessed at; measured
+  over 255 poll intervals that never once happened.
 - **Tournament seeds.** During the NCAA tournament ESPN reuses `curatedRank` to carry the
   seed rather than a poll position, so those render as `(4)` instead of `#4`, and the card
   picks up the round and region from the event note.

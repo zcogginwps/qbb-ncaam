@@ -82,3 +82,69 @@ Such a game also **flashes as a close game** independently, because the flash is
 what is worth watching right now and the band is about how reachable the game is. Two
 different jobs, which is why they use different rules - and why a five-point game inside
 3:00 would have been highlighted either way.
+
+## ESPN's `situation` object: what is actually in it
+
+Checked 2026-12-01 against 15 live D1 games. All 15 had a `situation`, so the comment that
+used to sit above `trackRun` — that basketball gets no `situation` at all — was simply wrong.
+
+What it contains is narrow: **`lastPlay` only.** No possession arrow, no shot clock, no team
+fouls, no bonus. And `lastPlay` is a *scoring* play only about one time in five:
+
+| last play seen | games |
+|---|---|
+| PersonalFoul | 3 |
+| Steal | 2 |
+| LayUpShot *(2 pts)* | 2 |
+| Substitution | 2 |
+| MadeFreeThrow *(1 pt)* | 1 |
+| End Period, ShortTimeOut, OfficialTVTimeOut, Dead Ball Rebound, Defensive Rebound | 1 each |
+
+So it cannot replace the run line. The football app's "say what just scored" fallback does
+not port either: there, the line normally holds down-and-distance and went *blank* when ESPN
+fell quiet, so naming the score was an improvement over nothing. Here the run line is absent
+by default and only appears when something notable is happening — filling it with "Foul on
+Cameron Holmes" would turn a signal into wallpaper.
+
+`lastPlay.team.id` always matches one of the two competitor ids (13 of 15; the other two were
+an End Period and a TV timeout, which carry no team). `scoreValue` is reliably the points of
+the play: 2 for a layup, 1 for a free throw, 0 for everything non-scoring.
+
+### The one thing worth taking: win probability
+
+`lastPlay.probability` carries `homeWinPercentage`, `awayWinPercentage` and `tiePercentage`,
+live, in the scoreboard feed itself — no extra request. It is absent at halftime and on plays
+with no team, so anything using it must tolerate gaps. The full play-by-play curve is also
+available at
+
+```
+https://sports.core.api.espn.com/v2/sports/basketball/leagues/{slug}/events/{id}/competitions/{id}/probabilities
+```
+
+(451 entries for one NBA game).
+
+This matters most for the **other basketball leagues**, where there is often no betting line
+to key an upset off: NCAA women's games are priced only 13% of the time and G League games 0%,
+which kills all six spread-gated tints. Win probability is the natural line-free substitute —
+"the team the model had at 80% is losing" instead of "the favourite laying more than 6 is
+losing". Not needed here, where 99.7% of conference games are priced.
+
+## How often both teams score inside one poll
+
+Zero times in 255 poll intervals across 15 live games, sampled every 15s on 2026-12-01.
+
+| interval | share |
+|---|---|
+| no score | 85% |
+| exactly one team scored | 15% |
+| **both teams scored** | **0%** |
+
+This is the blind spot `trackRun` deliberately accepts, and the measurement says it costs
+nothing. The run tracker needs no change on this account.
+
+The tracker was also checked end to end the same night, against real scoring rather than demo
+data: it tracked 14 of 15 live games, and run lines rendered correctly on the cards — "7-0 run
+SYR" (Syracuse at Oklahoma, 9:19 of the 2nd) and "7-0 run HOF" (Hofstra at Saint Mary's). An
+independent replica of the function run against the live feed confirmed an 8-0 Colorado State
+run at 3:27 of the 2nd. Note that most runs happen in games the default chips filter out, so
+reproducing this needs the All chip on.

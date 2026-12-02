@@ -277,11 +277,21 @@ function trackPeakLead(g, homeLines, awayLines) {
   if (!peakLeads[g.id]) peakLeads[g.id] = { teamId: null, lead: 0, at: Date.now() };
 }
 
-// Unanswered points — basketball's answer to football's down & distance. ESPN sends no
-// `situation` for basketball at all, so this is computed from the scores we poll: points
-// one team has scored since the last time the other one did. Because we only look every
-// 15s, a run where both teams scored inside one poll is not counted - so this UNDER-reports
-// runs rather than inventing them.
+// Unanswered points — basketball's answer to football's down & distance. Computed from the
+// scores we poll: points one team has scored since the last time the other one did.
+//
+// ESPN DOES send a `situation` for basketball (an earlier comment here said it does not, and
+// that was wrong). It holds only `lastPlay`, and measured across 15 live games on 2026-12-01
+// that was a scoring play in just 3 of them - the other twelve were steals, fouls,
+// substitutions, rebounds and TV timeouts. So it is no substitute for the run line: a line
+// reading "Foul on Cameron Holmes" four times out of five would be noise. What `lastPlay`
+// does carry that is worth having is ESPN's own win probability - see notes/alerts.md.
+//
+// This approach has one blind spot by design: a run where both teams scored inside a single
+// poll cannot be attributed, and is dropped rather than guessed at. Measured over 255 poll
+// intervals across 15 live games, that happened ZERO times - at 15s, 85% of intervals have
+// no score at all and 15% have exactly one team scoring. The blind spot is real but it costs
+// nothing in practice, which is why there is no code here to handle it.
 const runs = store.get('runs', {}); // game id -> { teamId, points, hs, as, at }
 function trackRun(g) {
   if (g.state !== 'in') { delete runs[g.id]; return null; }
@@ -432,9 +442,11 @@ function parseEvent(ev) {
 // ---------- game math ----------
 function isLive(g) { return g.state === 'in'; }
 
-// ESPN's exact halftime status name for basketball was not verifiable before the season
-// started, so this checks the status name, the human-readable detail, and the one state
-// that can only mean halftime (end of the 1st half with the clock at zero).
+// Confirmed live on 2026-12-01: ESPN sends STATUS_HALFTIME, with detail "Halftime", period 1
+// and the clock at 0. The first test below is the one that fires. The other two are kept as
+// a safety net - they cost nothing, and ESPN has changed status names before. Note that the
+// detail test would need rewording for a quarters league, where the long break is the end of
+// the 2nd period and the detail reads "1st Quarter" rather than "1st Half".
 function isHalftime(g) {
   if (g.state !== 'in') return false;
   return /HALFTIME/.test(g.statusName) || /half/i.test(g.statusDetail)
